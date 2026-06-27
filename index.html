@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>化学元素 周期表 暗記フラッシュカード</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-container { perspective: 1000px; }
+  .card-inner { transition: transform 0.5s; transform-style: preserve-3d; position:relative; }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-front, .card-back {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    position: absolute; top:0; left:0; width:100%; height:100%;
+  }
+  .card-back { transform: rotateY(180deg); }
+  .card-wrap { position: relative; width:100%; }
+</style>
+</head>
+<body class="bg-slate-900 text-gray-100 min-h-screen">
+<header class="bg-slate-800 border-b border-slate-700 px-4 py-3">
+  <h1 class="text-xl font-bold text-amber-400">⚗️ 化学元素 周期表 暗記フラッシュカード</h1>
+  <p class="text-gray-400 text-sm">22元素の記号・名称・原子番号をフラッシュカードで暗記</p>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 py-6 space-y-6">
+
+  <!-- モード・フィルター -->
+  <div class="bg-slate-800 rounded-xl p-4 space-y-3">
+    <div>
+      <p class="text-sm text-gray-400 font-semibold mb-2">テストモード</p>
+      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="テストモード選択">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="test-mode" value="symbol-to-name" checked onchange="changeMode()" class="accent-amber-400" aria-label="記号→元素名">
+          <span class="text-sm">記号 → 元素名</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="test-mode" value="name-to-symbol" onchange="changeMode()" class="accent-amber-400" aria-label="元素名→記号">
+          <span class="text-sm">元素名 → 記号</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="test-mode" value="number-to-symbol" onchange="changeMode()" class="accent-amber-400" aria-label="原子番号→記号">
+          <span class="text-sm">原子番号 → 記号</span>
+        </label>
+      </div>
+    </div>
+    <div>
+      <p class="text-sm text-gray-400 font-semibold mb-2">フィルター</p>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="setFilter('all')" id="filter-all"
+          class="filter-btn bg-amber-600 text-white px-3 py-1 rounded-full text-sm" aria-pressed="true">全て</button>
+        <button onclick="setFilter('nonmetal')" id="filter-nonmetal"
+          class="filter-btn bg-slate-700 text-gray-300 px-3 py-1 rounded-full text-sm" aria-pressed="false">非金属</button>
+        <button onclick="setFilter('metal')" id="filter-metal"
+          class="filter-btn bg-slate-700 text-gray-300 px-3 py-1 rounded-full text-sm" aria-pressed="false">金属</button>
+        <button onclick="setFilter('noble')" id="filter-noble"
+          class="filter-btn bg-slate-700 text-gray-300 px-3 py-1 rounded-full text-sm" aria-pressed="false">貴ガス</button>
+        <button onclick="setFilter('wrong')" id="filter-wrong"
+          class="filter-btn bg-slate-700 text-gray-300 px-3 py-1 rounded-full text-sm" aria-pressed="false">苦手のみ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 統計 -->
+  <div class="grid grid-cols-4 gap-3">
+    <div class="bg-slate-800 rounded-lg p-3 text-center">
+      <p class="text-xs text-gray-400">残り</p>
+      <p id="stat-remaining" class="text-2xl font-bold text-amber-400">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg p-3 text-center">
+      <p class="text-xs text-gray-400">正解</p>
+      <p id="stat-correct" class="text-2xl font-bold text-green-400">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg p-3 text-center">
+      <p class="text-xs text-gray-400">不正解</p>
+      <p id="stat-wrong" class="text-2xl font-bold text-red-400">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg p-3 text-center">
+      <p class="text-xs text-gray-400">正答率</p>
+      <p id="stat-rate" class="text-2xl font-bold text-sky-400">--%</p>
+    </div>
+  </div>
+
+  <!-- フラッシュカード -->
+  <div id="card-area">
+    <div class="card-container" style="height:220px">
+      <div class="card-wrap" style="height:220px">
+        <div id="card-inner" class="card-inner w-full" style="height:220px">
+          <div class="card-front bg-slate-800 border-2 border-amber-500 rounded-2xl flex flex-col items-center justify-center cursor-pointer h-full w-full"
+               onclick="flipCard()" role="button" tabindex="0" aria-label="カードをクリックして答えを表示"
+               onkeydown="if(event.key==='Enter'||event.key===' ')flipCard()">
+            <p id="card-label" class="text-xs text-gray-400 mb-2"></p>
+            <p id="card-question" class="text-5xl font-bold text-amber-400"></p>
+            <p class="text-gray-500 text-sm mt-4">クリックで答えを表示</p>
+          </div>
+          <div class="card-back bg-slate-700 border-2 border-green-500 rounded-2xl flex flex-col items-center justify-center h-full w-full">
+            <p id="answer-symbol" class="text-3xl font-bold text-amber-300"></p>
+            <p id="answer-name" class="text-xl text-white mt-1"></p>
+            <p id="answer-detail" class="text-sm text-gray-400 mt-2"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="eval-btns" class="flex gap-3 mt-4 hidden">
+      <button onclick="answer(false)" class="flex-1 bg-red-700 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition-colors" aria-label="不正解">
+        ✕ 不正解
+      </button>
+      <button onclick="answer(true)" class="flex-1 bg-green-700 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition-colors" aria-label="正解">
+        ○ 正解
+      </button>
+    </div>
+
+    <div id="session-done" class="hidden text-center py-8">
+      <p class="text-2xl font-bold text-amber-400 mb-2">セッション完了！</p>
+      <p id="done-msg" class="text-gray-300 mb-4"></p>
+      <button onclick="restartSession()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-6 py-3 rounded-xl" aria-label="もう一度">
+        もう一度
+      </button>
+    </div>
+  </div>
+
+  <!-- 苦手リスト -->
+  <div class="bg-slate-800 rounded-xl p-5">
+    <h2 class="font-bold text-gray-300 mb-3">苦手元素 <span class="text-sm text-gray-500">（3回以上間違い）</span></h2>
+    <div id="weak-list" class="flex flex-wrap gap-2"></div>
+  </div>
+
+  <!-- 元素一覧 -->
+  <div class="bg-slate-800 rounded-xl p-5">
+    <h2 class="font-bold text-gray-300 mb-3">収録元素一覧</h2>
+    <div id="element-table" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2"></div>
+  </div>
+</main>
+
+<script>
+const ELEMENTS = [
+  { no:1,  sym:'H',  name:'水素',     en:'Hydrogen',    group:'nonmetal', period:1, weight:1.008,  category:'非金属' },
+  { no:2,  sym:'He', name:'ヘリウム', en:'Helium',      group:'noble',    period:1, weight:4.003,  category:'貴ガス' },
+  { no:6,  sym:'C',  name:'炭素',     en:'Carbon',      group:'nonmetal', period:2, weight:12.011, category:'非金属' },
+  { no:7,  sym:'N',  name:'窒素',     en:'Nitrogen',    group:'nonmetal', period:2, weight:14.007, category:'非金属' },
+  { no:8,  sym:'O',  name:'酸素',     en:'Oxygen',      group:'nonmetal', period:2, weight:15.999, category:'非金属' },
+  { no:11, sym:'Na', name:'ナトリウム',en:'Sodium',     group:'metal',    period:3, weight:22.990, category:'金属' },
+  { no:12, sym:'Mg', name:'マグネシウム',en:'Magnesium',group:'metal',    period:3, weight:24.305, category:'金属' },
+  { no:13, sym:'Al', name:'アルミニウム',en:'Aluminum', group:'metal',    period:3, weight:26.982, category:'金属' },
+  { no:14, sym:'Si', name:'ケイ素',   en:'Silicon',     group:'nonmetal', period:3, weight:28.086, category:'非金属' },
+  { no:15, sym:'P',  name:'リン',     en:'Phosphorus',  group:'nonmetal', period:3, weight:30.974, category:'非金属' },
+  { no:16, sym:'S',  name:'硫黄',     en:'Sulfur',      group:'nonmetal', period:3, weight:32.06,  category:'非金属' },
+  { no:17, sym:'Cl', name:'塩素',     en:'Chlorine',    group:'nonmetal', period:3, weight:35.45,  category:'非金属' },
+  { no:18, sym:'Ar', name:'アルゴン', en:'Argon',       group:'noble',    period:3, weight:39.948, category:'貴ガス' },
+  { no:19, sym:'K',  name:'カリウム', en:'Potassium',   group:'metal',    period:4, weight:39.098, category:'金属' },
+  { no:20, sym:'Ca', name:'カルシウム',en:'Calcium',    group:'metal',    period:4, weight:40.078, category:'金属' },
+  { no:26, sym:'Fe', name:'鉄',       en:'Iron',        group:'metal',    period:4, weight:55.845, category:'金属' },
+  { no:29, sym:'Cu', name:'銅',       en:'Copper',      group:'metal',    period:4, weight:63.546, category:'金属' },
+  { no:30, sym:'Zn', name:'亜鉛',     en:'Zinc',        group:'metal',    period:4, weight:65.38,  category:'金属' },
+  { no:47, sym:'Ag', name:'銀',       en:'Silver',      group:'metal',    period:5, weight:107.87, category:'金属' },
+  { no:79, sym:'Au', name:'金',       en:'Gold',        group:'metal',    period:6, weight:196.97, category:'金属' },
+  { no:80, sym:'Hg', name:'水銀',     en:'Mercury',     group:'metal',    period:6, weight:200.59, category:'金属' },
+  { no:82, sym:'Pb', name:'鉛',       en:'Lead',        group:'metal',    period:6, weight:207.2,  category:'金属' },
+];
+
+function getProgress() { return JSON.parse(localStorage.getItem('cef_progress') || '{}'); }
+function saveProgress(p) { localStorage.setItem('cef_progress', JSON.stringify(p)); }
+
+let queue = [];
+let currentIdx = 0;
+let sessionCorrect = 0;
+let sessionWrong = 0;
+let currentFilter = 'all';
+let currentMode = 'symbol-to-name';
+let isFlipped = false;
+
+function getMode() {
+  return document.querySelector('input[name="test-mode"]:checked')?.value || 'symbol-to-name';
+}
+
+function changeMode() {
+  currentMode = getMode();
+  restartSession();
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.remove('bg-amber-600','text-white');
+    btn.classList.add('bg-slate-700','text-gray-300');
+    btn.setAttribute('aria-pressed','false');
+  });
+  const active = document.getElementById('filter-' + f);
+  if (active) {
+    active.classList.add('bg-amber-600','text-white');
+    active.classList.remove('bg-slate-700','text-gray-300');
+    active.setAttribute('aria-pressed','true');
+  }
+  restartSession();
+}
+
+function getFilteredElements() {
+  const prog = getProgress();
+  return ELEMENTS.filter(e => {
+    if (currentFilter === 'all') return true;
+    if (currentFilter === 'wrong') return (prog[e.sym] || 0) >= 3;
+    return e.group === currentFilter;
+  });
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function restartSession() {
+  currentMode = getMode();
+  const elems = getFilteredElements();
+  if (!elems.length) {
+    queue = [];
+    document.getElementById('card-question').textContent = '対象なし';
+    document.getElementById('card-label').textContent = '';
+    return;
+  }
+  queue = shuffle(elems);
+  currentIdx = 0;
+  sessionCorrect = 0;
+  sessionWrong = 0;
+  document.getElementById('session-done').classList.add('hidden');
+  document.getElementById('card-area').querySelector('.card-container').classList.remove('hidden');
+  document.getElementById('eval-btns').classList.add('hidden');
+  updateStats();
+  showCard();
+}
+
+function showCard() {
+  if (currentIdx >= queue.length) {
+    endSession();
+    return;
+  }
+  const e = queue[currentIdx];
+  isFlipped = false;
+  document.getElementById('card-inner').classList.remove('flipped');
+  document.getElementById('eval-btns').classList.add('hidden');
+  let question = '', label = '';
+  if (currentMode === 'symbol-to-name') { question = e.sym; label = '記号 → 元素名は？'; }
+  else if (currentMode === 'name-to-symbol') { question = e.name; label = '元素名 → 記号は？'; }
+  else { question = String(e.no); label = '原子番号 → 記号は？'; }
+  document.getElementById('card-question').textContent = question;
+  document.getElementById('card-label').textContent = label;
+  document.getElementById('answer-symbol').textContent = `${e.sym} (${e.no})`;
+  document.getElementById('answer-name').textContent = e.name;
+  document.getElementById('answer-detail').textContent = `族: ${e.category} | 周期: ${e.period} | 原子量: ${e.weight}`;
+  updateStats();
+}
+
+function flipCard() {
+  if (isFlipped) return;
+  isFlipped = true;
+  document.getElementById('card-inner').classList.add('flipped');
+  document.getElementById('eval-btns').classList.remove('hidden');
+}
+
+function answer(correct) {
+  const prog = getProgress();
+  const sym = queue[currentIdx].sym;
+  if (correct) {
+    sessionCorrect++;
+    if (prog[sym] > 0) prog[sym] = Math.max(0, (prog[sym] || 0) - 1);
+  } else {
+    sessionWrong++;
+    prog[sym] = (prog[sym] || 0) + 1;
+  }
+  saveProgress(prog);
+  currentIdx++;
+  isFlipped = false;
+  document.getElementById('card-inner').classList.remove('flipped');
+  document.getElementById('eval-btns').classList.add('hidden');
+  updateStats();
+  renderWeakList();
+  showCard();
+}
+
+function updateStats() {
+  const remaining = Math.max(0, queue.length - currentIdx);
+  document.getElementById('stat-remaining').textContent = remaining;
+  document.getElementById('stat-correct').textContent = sessionCorrect;
+  document.getElementById('stat-wrong').textContent = sessionWrong;
+  const total = sessionCorrect + sessionWrong;
+  document.getElementById('stat-rate').textContent = total > 0 ? Math.round(sessionCorrect/total*100) + '%' : '--%';
+}
+
+function endSession() {
+  document.querySelector('.card-container').classList.add('hidden');
+  document.getElementById('eval-btns').classList.add('hidden');
+  document.getElementById('session-done').classList.remove('hidden');
+  const total = sessionCorrect + sessionWrong;
+  const rate = total > 0 ? Math.round(sessionCorrect/total*100) : 0;
+  document.getElementById('done-msg').textContent =
+    `正解 ${sessionCorrect} / ${total}問 (正答率 ${rate}%)`;
+}
+
+function renderWeakList() {
+  const prog = getProgress();
+  const weak = ELEMENTS.filter(e => (prog[e.sym] || 0) >= 3);
+  const c = document.getElementById('weak-list');
+  if (!weak.length) { c.innerHTML = '<p class="text-gray-500 text-sm">苦手元素なし</p>'; return; }
+  c.innerHTML = weak.map(e => `
+    <span class="bg-red-900 border border-red-600 rounded-lg px-3 py-1 text-sm text-red-300">
+      <strong>${e.sym}</strong> ${e.name} (${prog[e.sym]}回)</span>`).join('');
+}
+
+function renderElementTable() {
+  const prog = getProgress();
+  const c = document.getElementById('element-table');
+  const catColor = { nonmetal:'bg-blue-900 border-blue-600', metal:'bg-orange-900 border-orange-700', noble:'bg-purple-900 border-purple-700' };
+  c.innerHTML = ELEMENTS.map(e => {
+    const wrongCount = prog[e.sym] || 0;
+    const borderExtra = wrongCount >= 3 ? ' ring-2 ring-red-500' : '';
+    return `<div class="rounded-lg border ${catColor[e.group]||'bg-gray-700 border-gray-600'} px-2 py-2 text-center${borderExtra}" title="${e.en} | 原子量:${e.weight}">
+      <div class="text-xs text-gray-400">${e.no}</div>
+      <div class="text-lg font-bold text-amber-300">${e.sym}</div>
+      <div class="text-xs text-gray-300">${e.name}</div>
+    </div>`;
+  }).join('');
+}
+
+(function init() {
+  renderWeakList();
+  renderElementTable();
+  restartSession();
+})();
+</script>
+</body>
+</html>
